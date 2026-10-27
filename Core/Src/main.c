@@ -29,6 +29,7 @@
 #include "app.h"
 #include "leds.h"
 #include "outputs.h"
+#include "adc_sense.h"
 
 /* USER CODE END Includes */
 
@@ -255,6 +256,19 @@ int main(void)
 	      DS3231_ReadTime();
 	      ADXL345_ReadAcceleration();
 	      Print_Sensor_Table();
+
+	      uint16_t adc_raw[ADC_CH_COUNT];
+	      if (Adc_ReadAveraged(adc_raw))
+	      {
+	          printf("ADC | NTC_HOT=%4u | NTC_COLD=%4u | VBAT_SENSE=%4u\r\n",
+	                 (unsigned int)adc_raw[ADC_CH_NTC_HOT],
+	                 (unsigned int)adc_raw[ADC_CH_NTC_COLD],
+	                 (unsigned int)adc_raw[ADC_CH_VBAT]);
+	      }
+	      else
+	      {
+	          printf("ADC read failed\r\n");
+	      }
 	      Screen_Refresh();
 	  }
 
