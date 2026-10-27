@@ -1,0 +1,2 @@
+../Core/Src/leds.c:11:13:set_rgb	16	static
+../Core/Src/leds.c:18:6:Leds_SetMode	16	static

@@ -21,8 +21,14 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include<stdio.h>
-#include<string.h>
+#include <stdio.h>
+#include <string.h>
+#include "ssd1306.h"
+#include "ssd1306_fonts.h"
+#include "buttons.h"
+#include "app.h"
+#include "leds.h"
+#include "outputs.h"
 
 /* USER CODE END Includes */
 
@@ -33,6 +39,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define SENSOR_PERIOD_MS    1000U
+#define DECISION_PERIOD_MS  15000U
 
 /* USER CODE END PD */
 
@@ -84,6 +92,18 @@ void ADXL345_Init(void);
 void ADXL345_ReadAcceleration(void);
 
 void Print_Sensor_Table(void);
+
+void OLED_Display_Sensors(void);
+
+void Temperature_Control_Update(void);
+
+void Mode_LED_Update(void);
+
+//void Buttons_Report(void);
+
+void OLED_Display_Edit(void);
+
+void Screen_Refresh(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -98,6 +118,30 @@ uint8_t rtc_seconds;
 float accel_x;
 float accel_y;
 float accel_z;
+
+/* Temperature control parameters */
+//float temperature_setpoint = 5.0f;
+//float temperature_hysteresis = 1.0f;
+
+/* Software-only cooling request: 0 = OFF, 1 = ON */
+uint8_t cooling_request = 0;
+
+static uint32_t last_sensor_ms;
+static uint32_t last_decision_ms;
+
+/* Returns 1 when 'period' ms have passed since '*last'. Safe across
+   the 32-bit tick rollover because it uses unsigned subtraction. */
+static uint8_t period_elapsed(uint32_t now, uint32_t *last, uint32_t period)
+{
+    if ((uint32_t)(now - *last) >= period)
+    {
+        *last += period;      /* keeps the average rate exact */
+        return 1;
+    }
+    return 0;
+}
+
+
 
 
 /* USER CODE END 0 */
@@ -135,14 +179,40 @@ int main(void)
   MX_USART2_UART_Init();
   MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
-  ADXL345_Init();
 
-  printf("\r\nSTM32 I2C Test Starting...\r\n");
+  printf("\r\nSmart Storage Box Starting...\r\n");
 
+  /* Scan connected I2C devices */
   I2C_Scanner();
 
-  printf("\r\nSHT31 TEST\r\n");
-  DS3231_SetTime(0, 39, 14, 6, 30, 9, 26);
+  /* Check and initialize ADXL345 */
+  ADXL345_CheckID();
+  ADXL345_Init();
+
+  /* Initialize OLED */
+  ssd1306_Init();
+
+  /* Display startup message */
+  ssd1306_Fill(Black);
+
+  ssd1306_SetCursor(0, 0);
+  ssd1306_WriteString("SMART STORAGE", Font_7x10, White);
+
+  ssd1306_SetCursor(0, 16);
+  ssd1306_WriteString("Initializing...", Font_7x10, White);
+
+  ssd1306_UpdateScreen();
+
+  HAL_Delay(1000);
+
+  last_sensor_ms   = HAL_GetTick();
+  last_decision_ms = last_sensor_ms;
+
+  App_Init();
+
+  Leds_SetMode(MODE_LED_RED);   HAL_Delay(300);
+  Leds_SetMode(MODE_LED_GREEN); HAL_Delay(300);
+  Leds_SetMode(MODE_LED_BLUE);  HAL_Delay(300);
 
 
   /* USER CODE END 2 */
@@ -155,13 +225,51 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 
-	    SHT31_Read();
-	    DS3231_ReadTime();
-	    ADXL345_ReadAcceleration();
 
-	    Print_Sensor_Table();
+	  uint32_t now = HAL_GetTick();
+	  static uint32_t hb_ms;
+	  if ((uint32_t)(now - hb_ms) >= 2000U)
+	  {
+	      hb_ms = now;
+	      printf("HB now=%lu last_sensor=%lu state=%d\r\n",
+	             (unsigned long)now, (unsigned long)last_sensor_ms, (int)app_state);
+	  }
+	  static app_state_t prev_state = STATE_DEFAULT;
 
-	    HAL_Delay(1000);
+	  if (App_Update())
+	  {
+	      Screen_Refresh();
+	  }
+
+	  if (app_state == STATE_TEMP_MAINTAIN && prev_state != STATE_TEMP_MAINTAIN)
+	  {
+	      last_decision_ms = now - DECISION_PERIOD_MS;
+	  }
+	  prev_state = app_state;
+
+	  Mode_LED_Update();
+
+	  if (period_elapsed(now, &last_sensor_ms, SENSOR_PERIOD_MS))
+	  {
+	      SHT31_Read();
+	      DS3231_ReadTime();
+	      ADXL345_ReadAcceleration();
+	      Print_Sensor_Table();
+	      Screen_Refresh();
+	  }
+
+	  if (period_elapsed(now, &last_decision_ms, DECISION_PERIOD_MS)
+	      && app_state == STATE_TEMP_MAINTAIN)
+	  {
+	      Temperature_Control_Update();
+	  }
+
+	  if (app_state != STATE_TEMP_MAINTAIN)
+	  {
+	      cooling_request = 0;
+	  }
+
+	  Outputs_Update(app_state, cooling_request, temperature, target_temp_c);
   }
   /* USER CODE END 3 */
 }
@@ -761,6 +869,108 @@ void Print_Sensor_Table(void)
            accel_z);
 
     printf("+----------+-----------+----------+----------+----------+----------+\r\n\r\n");
+}
+
+
+void OLED_Display_Sensors(void)
+{
+    char line[24];
+
+    ssd1306_Fill(Black);
+
+    App_GetStatusLine(line, sizeof(line));
+    ssd1306_SetCursor(0, 0);
+    ssd1306_WriteString(line, Font_7x10, White);
+
+    ssd1306_SetCursor(0, 10);
+    snprintf(line, sizeof(line), "Temp: %.2f C", temperature);
+    ssd1306_WriteString(line, Font_7x10, White);
+
+    ssd1306_SetCursor(0, 20);
+    snprintf(line, sizeof(line), "Humid: %.2f %%", humidity);
+    ssd1306_WriteString(line, Font_7x10, White);
+
+    ssd1306_SetCursor(0, 30);
+    snprintf(line, sizeof(line), "Time: %02u:%02u:%02u",
+             (unsigned int)rtc_hours, (unsigned int)rtc_minutes,
+             (unsigned int)rtc_seconds);
+    ssd1306_WriteString(line, Font_7x10, White);
+
+    ssd1306_SetCursor(0, 40);
+    snprintf(line, sizeof(line), "X:%.2f Y:%.2f", accel_x, accel_y);
+    ssd1306_WriteString(line, Font_7x10, White);
+
+    ssd1306_SetCursor(0, 50);
+    snprintf(line, sizeof(line), "Z: %.3f g", accel_z);
+    ssd1306_WriteString(line, Font_7x10, White);
+
+    ssd1306_UpdateScreen();
+}
+
+void OLED_Display_Edit(void)
+{
+    char title[24];
+    char value[24];
+
+    App_GetEditText(title, sizeof(title), value, sizeof(value));
+
+    ssd1306_Fill(Black);
+    ssd1306_SetCursor(0, 0);
+    ssd1306_WriteString(title, Font_7x10, White);
+    ssd1306_SetCursor(0, 24);
+    ssd1306_WriteString(value, Font_11x18, White);
+    ssd1306_SetCursor(0, 54);
+    ssd1306_WriteString("+/- change SET ok", Font_7x10, White);
+    ssd1306_UpdateScreen();
+}
+
+void Screen_Refresh(void)
+{
+    if (App_InEditScreen()) { OLED_Display_Edit(); }
+    else                    { OLED_Display_Sensors(); }
+}
+
+void Temperature_Control_Update(void)
+{
+	if (temperature > target_temp_c)
+	{
+	    cooling_request = 1;
+	}
+	else if (temperature < target_temp_c)
+	{
+	    cooling_request = 0;
+	}
+	/* exactly equal: keep the previous state */
+
+	printf("DECISION @%lu ms | Temp: %.2f C | Target: %.2f C | Cooling request: %s\r\n",
+	       (unsigned long)HAL_GetTick(), temperature, target_temp_c,
+	       cooling_request ? "ON" : "OFF");
+}
+
+//void Buttons_Report(void)
+//{
+//    static const char *const names[BUTTON_COUNT] =
+//        {"TEMP", "PLUS", "MINUS", "SET", "TIME", "RESET"};
+//
+//    for (uint8_t i = 0; i < BUTTON_COUNT; i++)
+//    {
+//        if (Buttons_WasPressed((button_id_t)i))
+//        {
+//            printf("BUTTON %s pressed\r\n", names[i]);
+//        }
+//    }
+//}
+
+
+void Mode_LED_Update(void)
+{
+    switch (app_state)
+    {
+    case STATE_TEMP_MAINTAIN: Leds_SetMode(MODE_LED_RED);   break;
+    case STATE_TIMER:         Leds_SetMode(MODE_LED_BLUE);  break;
+    case STATE_FAULT:         Leds_SetMode(MODE_LED_RED);   break;
+    default:                  Leds_SetMode(MODE_LED_GREEN); break;
+    }
 }
 /* USER CODE END 4 */
 

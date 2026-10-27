@@ -1,0 +1,93 @@
+/*
+ * outputs.c
+ *
+ *  Created on: 28-Oct-2026
+ *      Author: BIT
+ */
+#include "outputs.h"
+#include <stdio.h>
+
+static uint8_t  mode_was_active;
+static uint32_t mode_start_ms;
+static uint8_t  cold_fan_done;       /* 1 = inner fan finished for this run */
+static uint8_t  hot_fan_runon;
+static uint32_t hot_fan_off_at_ms;
+
+/* Safety hook. The hot-side and cold-side NTC limits will go here (S11). */
+static uint8_t safety_allows_peltier(void)
+{
+    return 1U;
+}
+
+static void write_out(GPIO_TypeDef *port, uint16_t pin, uint8_t on)
+{
+    HAL_GPIO_WritePin(port, pin, on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+
+void Outputs_Update(app_state_t state, uint8_t cooling_request,
+                    float temp_c, float target_c)
+{
+    static uint8_t last_p = 0xFF, last_h = 0xFF, last_c = 0xFF;
+
+    uint32_t now = HAL_GetTick();
+    uint8_t mode_active = (state == STATE_TEMP_MAINTAIN || state == STATE_TIMER) ? 1U : 0U;
+
+    if (mode_active && !mode_was_active)            /* a run starts */
+    {
+        mode_start_ms = now;
+        cold_fan_done = 0U;
+        hot_fan_runon = 0U;
+    }
+    else if (!mode_active && mode_was_active)       /* a run ends */
+    {
+        hot_fan_off_at_ms = now + HOT_FAN_RUNON_MS;
+        hot_fan_runon = 1U;
+    }
+    mode_was_active = mode_active;
+
+    /* Peltier */
+    uint8_t peltier_on = 0U;
+    if (state == STATE_TIMER)              { peltier_on = 1U; }
+    else if (state == STATE_TEMP_MAINTAIN) { peltier_on = cooling_request; }
+    if (!safety_allows_peltier())          { peltier_on = 0U; }
+
+    /* Inner fan: on until the target is first reached, or 2 minutes */
+    uint8_t cold_on = 0U;
+    if (mode_active && !cold_fan_done)
+    {
+        if ((uint32_t)(now - mode_start_ms) >= COLD_FAN_MAX_ON_MS)
+        {
+            cold_fan_done = 1U;
+        }
+        else if (state == STATE_TEMP_MAINTAIN && temp_c <= target_c)
+        {
+            cold_fan_done = 1U;
+        }
+        else
+        {
+            cold_on = 1U;
+        }
+    }
+
+    /* Hot-side fan: on for the whole run, then a short run-on */
+    uint8_t hot_on = mode_active;
+    if (hot_fan_runon)
+    {
+        if ((int32_t)(now - hot_fan_off_at_ms) >= 0) { hot_fan_runon = 0U; }
+        else                                         { hot_on = 1U; }
+    }
+    if (state == STATE_FAULT) { hot_on = 1U; }
+
+    write_out(PELTIER_GATE_GPIO_Port, PELTIER_GATE_Pin, peltier_on);
+    write_out(FAN_HOT_EN_GPIO_Port,   FAN_HOT_EN_Pin,   hot_on);
+    write_out(FAN_COLD_EN_GPIO_Port,  FAN_COLD_EN_Pin,  cold_on);
+
+    if (peltier_on != last_p || hot_on != last_h || cold_on != last_c)
+    {
+        last_p = peltier_on; last_h = hot_on; last_c = cold_on;
+        printf("OUT @%lu ms | Peltier %u | HotFan %u | ColdFan %u\r\n",
+               (unsigned long)now, peltier_on, hot_on, cold_on);
+    }
+}
+
+

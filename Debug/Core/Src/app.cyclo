@@ -1,0 +1,7 @@
+../Drivers/CMSIS/Include/core_cm4.h:1938:34:__NVIC_SystemReset	1
+../Core/Src/app.c:22:13:goto_state	1
+../Core/Src/app.c:28:6:App_Init	1
+../Core/Src/app.c:33:9:App_Update	18
+../Core/Src/app.c:125:6:App_GetStatusLine	6
+../Core/Src/app.c:153:9:App_InEditScreen	3
+../Core/Src/app.c:158:6:App_GetEditText	2
