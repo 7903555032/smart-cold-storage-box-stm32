@@ -7,6 +7,7 @@
 #include "app.h"
 #include "buttons.h"
 #include <stdio.h>
+#include "safety.h"
 
 app_state_t app_state     = STATE_DEFAULT;
 float       target_temp_c = 5.0f;
@@ -141,7 +142,7 @@ void App_GetStatusLine(char *buf, size_t len)
     }
 
     case STATE_FAULT:
-        snprintf(buf, len, "FAULT");
+        snprintf(buf, len, "FAULT %s", Safety_FaultText());
         break;
 
     default:
@@ -166,6 +167,14 @@ void App_GetEditText(char *title, size_t tlen, char *value, size_t vlen)
     {
         snprintf(title, tlen, "SET TIMER");
         snprintf(value, vlen, "%u min", (unsigned int)edit_duration_min);
+    }
+}
+
+void App_EnterFault(void)
+{
+    if (app_state != STATE_FAULT)
+    {
+        goto_state(STATE_FAULT);
     }
 }
 

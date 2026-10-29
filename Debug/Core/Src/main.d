@@ -33,7 +33,8 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
  ../Core/Inc/ssd1306.h ../Core/Inc/ssd1306_conf_template.h \
  ../Core/Inc/ssd1306_fonts.h ../Core/Inc/ssd1306.h ../Core/Inc/buttons.h \
  ../Core/Inc/main.h ../Core/Inc/app.h ../Core/Inc/leds.h \
- ../Core/Inc/outputs.h ../Core/Inc/app.h ../Core/Inc/adc_sense.h
+ ../Core/Inc/outputs.h ../Core/Inc/app.h ../Core/Inc/adc_sense.h \
+ ../Core/Inc/ntc.h ../Core/Inc/safety.h
 ../Core/Inc/main.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h:
 ../Core/Inc/stm32f4xx_hal_conf.h:
@@ -77,3 +78,5 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
 ../Core/Inc/outputs.h:
 ../Core/Inc/app.h:
 ../Core/Inc/adc_sense.h:
+../Core/Inc/ntc.h:
+../Core/Inc/safety.h:

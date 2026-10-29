@@ -30,6 +30,8 @@
 #include "leds.h"
 #include "outputs.h"
 #include "adc_sense.h"
+#include "ntc.h"
+#include "safety.h"
 
 /* USER CODE END Includes */
 
@@ -257,18 +259,31 @@ int main(void)
 	      ADXL345_ReadAcceleration();
 	      Print_Sensor_Table();
 
+
+	   //ADC PRINT BLOCK.............../////
 	      uint16_t adc_raw[ADC_CH_COUNT];
+	      uint8_t  ok_hot = 0U, ok_cold = 0U;
+	      float    t_hot = 0.0f, t_cold = 0.0f;
+
 	      if (Adc_ReadAveraged(adc_raw))
 	      {
-	          printf("ADC | NTC_HOT=%4u | NTC_COLD=%4u | VBAT_SENSE=%4u\r\n",
-	                 (unsigned int)adc_raw[ADC_CH_NTC_HOT],
-	                 (unsigned int)adc_raw[ADC_CH_NTC_COLD],
-	                 (unsigned int)adc_raw[ADC_CH_VBAT]);
+	          ok_hot  = Ntc_CountsToCelsius(adc_raw[ADC_CH_NTC_HOT],  NTC_R_FIXED_HOT_OHM,  &t_hot);
+	          ok_cold = Ntc_CountsToCelsius(adc_raw[ADC_CH_NTC_COLD], NTC_R_FIXED_COLD_OHM, &t_cold);
+
+	          printf("NTC | HOT %4u ", (unsigned int)adc_raw[ADC_CH_NTC_HOT]);
+	          if (ok_hot)  { printf("= %.1f C", t_hot); }  else { printf("= FAULT"); }
+	          printf(" | COLD %4u ", (unsigned int)adc_raw[ADC_CH_NTC_COLD]);
+	          if (ok_cold) { printf("= %.1f C", t_cold); } else { printf("= FAULT"); }
+	          printf("\r\n");
 	      }
 	      else
 	      {
 	          printf("ADC read failed\r\n");
 	      }
+
+	      Safety_Update(ok_hot, t_hot, ok_cold, t_cold);
+	   //ADC PRINT BLOCK
+
 	      Screen_Refresh();
 	  }
 

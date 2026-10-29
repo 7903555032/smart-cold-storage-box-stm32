@@ -6,6 +6,7 @@
  */
 #include "outputs.h"
 #include <stdio.h>
+#include "safety.h"
 
 static uint8_t  mode_was_active;
 static uint32_t mode_start_ms;
@@ -14,10 +15,10 @@ static uint8_t  hot_fan_runon;
 static uint32_t hot_fan_off_at_ms;
 
 /* Safety hook. The hot-side and cold-side NTC limits will go here (S11). */
-static uint8_t safety_allows_peltier(void)
-{
-    return 1U;
-}
+//static uint8_t safety_allows_peltier(void)
+//{
+//    return 1U;
+//}
 
 static void write_out(GPIO_TypeDef *port, uint16_t pin, uint8_t on)
 {
@@ -49,7 +50,7 @@ void Outputs_Update(app_state_t state, uint8_t cooling_request,
     uint8_t peltier_on = 0U;
     if (state == STATE_TIMER)              { peltier_on = 1U; }
     else if (state == STATE_TEMP_MAINTAIN) { peltier_on = cooling_request; }
-    if (!safety_allows_peltier())          { peltier_on = 0U; }
+    if (!Safety_AllowsPeltier())         { peltier_on = 0U; }
 
     /* Inner fan: on until the target is first reached, or 2 minutes */
     uint8_t cold_on = 0U;

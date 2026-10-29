@@ -36,4 +36,6 @@ void    App_GetStatusLine(char *buf, size_t len);
 uint8_t App_InEditScreen(void);
 void    App_GetEditText(char *title, size_t tlen, char *value, size_t vlen);
 
+void App_EnterFault(void);
+
 #endif /* INC_APP_H_ */
