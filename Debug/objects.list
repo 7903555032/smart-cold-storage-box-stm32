@@ -1,5 +1,6 @@
 "./Core/Src/adc_sense.o"
 "./Core/Src/app.o"
+"./Core/Src/battery.o"
 "./Core/Src/buttons.o"
 "./Core/Src/leds.o"
 "./Core/Src/main.o"

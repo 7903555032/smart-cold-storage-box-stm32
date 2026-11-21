@@ -1,0 +1,3 @@
+../Core/Src/battery.c:14:16:percent_from_volts	24	static
+../Core/Src/battery.c:31:13:bat_led	16	static
+../Core/Src/battery.c:38:6:Battery_Update	56	static

@@ -32,6 +32,7 @@
 #include "adc_sense.h"
 #include "ntc.h"
 #include "safety.h"
+#include "battery.h"
 
 /* USER CODE END Includes */
 
@@ -73,7 +74,7 @@ static void MX_ADC1_Init(void);
 
 void I2C_Scanner(void);
 
-void SHT31_Read(void);
+uint8_t SHT31_Read(void);
 uint8_t SHT31_CRC8(uint8_t *data, uint8_t len);
 
 void DS3231_ReadTime(void);
@@ -144,7 +145,10 @@ static uint8_t period_elapsed(uint32_t now, uint32_t *last, uint32_t period)
     return 0;
 }
 
+#define SHT31_MAX_AGE_MS  5000U
 
+static uint32_t sht31_last_ok_ms;
+static uint8_t  sht31_ever_ok;
 
 
 /* USER CODE END 0 */
@@ -271,15 +275,25 @@ int main(void)
 	          ok_cold = Ntc_CountsToCelsius(adc_raw[ADC_CH_NTC_COLD], NTC_R_FIXED_COLD_OHM, &t_cold);
 
 	          printf("NTC | HOT %4u ", (unsigned int)adc_raw[ADC_CH_NTC_HOT]);
-	          if (ok_hot)  { printf("= %.1f C", t_hot); }  else { printf("= FAULT"); }
+	          if (ok_hot)
+	          { printf("= %.1f C", t_hot); }
+	          else
+	          { printf("= FAULT"); }
 	          printf(" | COLD %4u ", (unsigned int)adc_raw[ADC_CH_NTC_COLD]);
-	          if (ok_cold) { printf("= %.1f C", t_cold); } else { printf("= FAULT"); }
+	          if (ok_cold)
+	          { printf("= %.1f C", t_cold); }
+	          else
+	          { printf("= FAULT"); }
+	          Battery_Update(adc_raw[ADC_CH_VBAT]);
 	          printf("\r\n");
 	      }
 	      else
 	      {
 	          printf("ADC read failed\r\n");
 	      }
+	      uint8_t air_fresh = (sht31_ever_ok &&
+	                           (uint32_t)(HAL_GetTick() - sht31_last_ok_ms) < SHT31_MAX_AGE_MS) ? 1U : 0U;
+	      Safety_Update(ok_hot, t_hot, ok_cold, t_cold, air_fresh);
 
 	      Safety_Update(ok_hot, t_hot, ok_cold, t_cold);
 	   //ADC PRINT BLOCK
@@ -624,65 +638,53 @@ uint8_t SHT31_CRC8(uint8_t *data, uint8_t len)
 }
 
 
-void SHT31_Read(void)
+uint8_t SHT31_Read(void)
 {
     uint8_t command[2] = {0x24, 0x00};
     uint8_t data[6];
 
     /* Start single-shot measurement */
-    if (HAL_I2C_Master_Transmit(&hi2c1,
-                                0x44 << 1,
-                                command,
-                                2,
-                                100) != HAL_OK)
+    if (HAL_I2C_Master_Transmit(&hi2c1, 0x44 << 1, command, 2, 100) != HAL_OK)
     {
         printf("SHT31: Command failed\r\n");
-        return;
+        return 0U;
     }
 
     /* Wait for measurement */
     HAL_Delay(20);
 
     /* Read 6 bytes */
-    if (HAL_I2C_Master_Receive(&hi2c1,
-                               0x44 << 1,
-                               data,
-                               6,
-                               100) != HAL_OK)
+    if (HAL_I2C_Master_Receive(&hi2c1, 0x44 << 1, data, 6, 100) != HAL_OK)
     {
         printf("SHT31: Read failed\r\n");
-        return;
+        return 0U;
     }
 
     /* Check temperature CRC */
     if (SHT31_CRC8(&data[0], 2) != data[2])
     {
         printf("SHT31: Temperature CRC ERROR\r\n");
-        return;
+        return 0U;
     }
 
     /* Check humidity CRC */
     if (SHT31_CRC8(&data[3], 2) != data[5])
     {
         printf("SHT31: Humidity CRC ERROR\r\n");
-        return;
+        return 0U;
     }
 
-    uint16_t rawTemp =
-        ((uint16_t)data[0] << 8) | data[1];
+    uint16_t rawTemp     = ((uint16_t)data[0] << 8) | data[1];
+    uint16_t rawHumidity = ((uint16_t)data[3] << 8) | data[4];
 
-    uint16_t rawHumidity =
-        ((uint16_t)data[3] << 8) | data[4];
+    temperature = -45.0f + (175.0f * rawTemp / 65535.0f);
+    humidity    = 100.0f * rawHumidity / 65535.0f;
 
-    temperature =
-        -45.0f + (175.0f * rawTemp / 65535.0f);
-
-    humidity =
-        100.0f * rawHumidity / 65535.0f;
-
-
+    /* Only a fully valid reading reaches this point */
+    sht31_last_ok_ms = HAL_GetTick();
+    sht31_ever_ok    = 1U;
+    return 1U;
 }
-
 uint8_t BCD_To_Decimal(uint8_t bcd)
 {
     return ((bcd >> 4) * 10) + (bcd & 0x0F);
