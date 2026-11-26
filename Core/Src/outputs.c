@@ -14,6 +14,13 @@ static uint8_t  cold_fan_done;       /* 1 = inner fan finished for this run */
 static uint8_t  hot_fan_runon;
 static uint32_t hot_fan_off_at_ms;
 
+#define RELAY_MIN_ON_MS   60000UL
+#define RELAY_MIN_OFF_MS  60000UL
+
+static uint8_t  relay_state;        /* 1 = relay energized (Peltier powered) */
+static uint32_t relay_changed_ms;
+static uint8_t  relay_init_done;
+
 /* Safety hook. The hot-side and cold-side NTC limits will go here (S11). */
 //static uint8_t safety_allows_peltier(void)
 //{
@@ -51,6 +58,32 @@ void Outputs_Update(app_state_t state, uint8_t cooling_request,
     if (state == STATE_TIMER)              { peltier_on = 1U; }
     else if (state == STATE_TEMP_MAINTAIN) { peltier_on = cooling_request; }
     if (!Safety_AllowsPeltier())         { peltier_on = 0U; }
+
+    /* ---- Relay contact protection ---- */
+    if (!relay_init_done)
+    {
+        relay_init_done  = 1U;
+        relay_state      = 0U;
+        relay_changed_ms = now - RELAY_MIN_OFF_MS;    /* allow the first start */
+    }
+
+    uint8_t  force_off = (!mode_active || state == STATE_FAULT || !Safety_AllowsPeltier()) ? 1U : 0U;
+    uint32_t held_ms   = now - relay_changed_ms;
+
+    if (peltier_on != relay_state)
+    {
+        if (peltier_on == 0U && (force_off || held_ms >= RELAY_MIN_ON_MS))
+        {
+            relay_state = 0U;
+            relay_changed_ms = now;
+        }
+        else if (peltier_on == 1U && held_ms >= RELAY_MIN_OFF_MS)
+        {
+            relay_state = 1U;
+            relay_changed_ms = now;
+        }
+    }
+    peltier_on = relay_state;
 
     /* Inner fan: on until the target is first reached, or 2 minutes */
     uint8_t cold_on = 0U;

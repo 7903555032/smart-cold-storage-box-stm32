@@ -1,2 +1,2 @@
-../Core/Src/outputs.c:23:13:write_out	16	static
-../Core/Src/outputs.c:28:6:Outputs_Update	48	static
+../Core/Src/outputs.c:30:13:write_out	16	static
+../Core/Src/outputs.c:35:6:Outputs_Update	48	static

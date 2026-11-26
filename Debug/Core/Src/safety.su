@@ -1,5 +1,6 @@
-../Core/Src/safety.c:14:6:Safety_Init	4	static
-../Core/Src/safety.c:21:6:Safety_Update	32	static
-../Core/Src/safety.c:67:9:Safety_AllowsPeltier	4	static
-../Core/Src/safety.c:72:16:Safety_GetFault	4	static
-../Core/Src/safety.c:77:13:Safety_FaultText	4	static
+../Core/Src/safety.c:6:6:Safety_Init	4	static
+../Core/Src/safety.c:11:6:Safety_Update	16	static
+../Core/Src/safety.c:25:9:Safety_AllowsPeltier	4	static
+../Core/Src/safety.c:30:16:Safety_GetFault	4	static
+../Core/Src/safety.c:35:13:Safety_FaultText	4	static
+../Core/Src/safety.c:40:6:Safety_PrintStatus	8	static

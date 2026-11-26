@@ -293,7 +293,7 @@ int main(void)
 	      }
 	      uint8_t air_fresh = (sht31_ever_ok &&
 	                           (uint32_t)(HAL_GetTick() - sht31_last_ok_ms) < SHT31_MAX_AGE_MS) ? 1U : 0U;
-	      Safety_Update(ok_hot, t_hot, ok_cold, t_cold, air_fresh);
+	      Safety_Update(air_fresh);
 
 
 	   //ADC PRINT BLOCK
