@@ -85,21 +85,20 @@ void Outputs_Update(app_state_t state, uint8_t cooling_request,
     }
     peltier_on = relay_state;
 
-    /* Inner fan: on until the target is first reached, or 2 minutes */
+    /* Inner fan: 5 min on, 2 min off, repeating, while a mode is running */
     uint8_t cold_on = 0U;
-    if (mode_active && !cold_fan_done)
+    if (mode_active)
     {
-        if ((uint32_t)(now - mode_start_ms) >= COLD_FAN_MAX_ON_MS)
+#if COLD_FAN_STOP_AT_TARGET
+        if (state == STATE_TEMP_MAINTAIN && temp_c <= target_c)
         {
-            cold_fan_done = 1U;
+            cold_fan_done = 1U;      /* target reached once: stop for this run */
         }
-        else if (state == STATE_TEMP_MAINTAIN && temp_c <= target_c)
+#endif
+        if (!cold_fan_done)
         {
-            cold_fan_done = 1U;
-        }
-        else
-        {
-            cold_on = 1U;
+            uint32_t phase = (uint32_t)(now - mode_start_ms) % (COLD_FAN_ON_MS + COLD_FAN_OFF_MS);
+            cold_on = (phase < COLD_FAN_ON_MS) ? 1U : 0U;
         }
     }
 

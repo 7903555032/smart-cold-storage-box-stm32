@@ -45,6 +45,7 @@
 /* USER CODE BEGIN PD */
 #define SENSOR_PERIOD_MS    1000U
 #define DECISION_PERIOD_MS  15000U
+#define SHT31_TEMP_OFFSET_C  (-7.0f)   /* calibration offset added to the SHT31 temperature */
 
 /* USER CODE END PD */
 
@@ -113,6 +114,7 @@ void Screen_Refresh(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 float temperature;
+float temperature_raw;
 float humidity;
 
 uint8_t rtc_hours;
@@ -677,7 +679,8 @@ uint8_t SHT31_Read(void)
     uint16_t rawTemp     = ((uint16_t)data[0] << 8) | data[1];
     uint16_t rawHumidity = ((uint16_t)data[3] << 8) | data[4];
 
-    temperature = -45.0f + (175.0f * rawTemp / 65535.0f);
+    temperature_raw = -45.0f + (175.0f * rawTemp / 65535.0f);
+    temperature     = temperature_raw + SHT31_TEMP_OFFSET_C;
     humidity    = 100.0f * rawHumidity / 65535.0f;
 
     /* Only a fully valid reading reaches this point */
@@ -973,8 +976,8 @@ void Temperature_Control_Update(void)
 	}
 	/* exactly equal: keep the previous state */
 
-	printf("DECISION @%lu ms | Temp: %.2f C | Target: %.2f C | Cooling request: %s\r\n",
-	       (unsigned long)HAL_GetTick(), temperature, target_temp_c,
+	printf("DECISION @%lu ms | Temp: %.2f C (raw %.2f C) | Target: %.2f C | Cooling request: %s\r\n",
+	       (unsigned long)HAL_GetTick(), temperature, temperature_raw, target_temp_c,
 	       cooling_request ? "ON" : "OFF");
 }
 
