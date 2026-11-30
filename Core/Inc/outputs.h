@@ -11,8 +11,8 @@
 #include "main.h"
 #include "app.h"
 
-#define COLD_FAN_ON_MS            300000UL   /* inner fan on for 5 minutes ...  */
-#define COLD_FAN_OFF_MS           120000UL   /* ... then off for 2 minutes, repeating */
+#define COLD_FAN_ON_MS            120000UL   /* inner fan on for 5 minutes ...  */
+#define COLD_FAN_OFF_MS           300000UL   /* ... then off for 2 minutes, repeating */
 #define COLD_FAN_STOP_AT_TARGET   1          /* 1 = in TEMP mode also stop once the target is first reached; 0 = keep cycling */
 #define HOT_FAN_RUNON_MS     60000UL   /* placeholder until the hot-side NTC decides */
 

@@ -1,0 +1,11 @@
+../Core/Src/alarm.c:33:13:buzzer	16	static
+../Core/Src/alarm.c:38:13:adxl_write	32	static
+../Core/Src/alarm.c:44:13:adxl_clear_interrupt	32	static
+../Core/Src/alarm.c:51:6:Alarm_Init	8	static
+../Core/Src/alarm.c:69:6:Alarm_ReArm	4	static
+../Core/Src/alarm.c:76:6:Alarm_TiltSample	40	static
+../Core/Src/alarm.c:109:13:start_alarm	16	static
+../Core/Src/alarm.c:117:9:Alarm_Update	16	static
+../Core/Src/alarm.c:167:9:Alarm_IsActive	4	static
+../Core/Src/alarm.c:172:13:Alarm_Text	4	static
+../Core/Src/alarm.c:178:6:HAL_GPIO_EXTI_Callback	16	static

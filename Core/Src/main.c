@@ -33,6 +33,7 @@
 #include "ntc.h"
 #include "safety.h"
 #include "battery.h"
+#include "alarm.h"
 
 /* USER CODE END Includes */
 
@@ -197,6 +198,7 @@ int main(void)
   /* Check and initialize ADXL345 */
   ADXL345_CheckID();
   ADXL345_Init();
+  Alarm_Init();
 
   /* Initialize OLED */
   ssd1306_Init();
@@ -250,6 +252,16 @@ int main(void)
 	      Screen_Refresh();
 	  }
 
+	  if (Alarm_Update())
+	  {
+	      Screen_Refresh();
+	  }
+	  /* A mode has just started: the box has been placed, so take a fresh orientation reference */
+	  if ((app_state == STATE_TEMP_MAINTAIN || app_state == STATE_TIMER) && prev_state != app_state)
+	  {
+	      Alarm_ReArm();
+	  }
+
 	  if (app_state == STATE_TEMP_MAINTAIN && prev_state != STATE_TEMP_MAINTAIN)
 	  {
 	      last_decision_ms = now - DECISION_PERIOD_MS;
@@ -263,6 +275,7 @@ int main(void)
 	      SHT31_Read();
 	      DS3231_ReadTime();
 	      ADXL345_ReadAcceleration();
+	      Alarm_TiltSample(accel_x, accel_y, accel_z);
 	      Print_Sensor_Table();
 
 
@@ -912,7 +925,13 @@ void OLED_Display_Sensors(void)
 
     ssd1306_Fill(Black);
 
-    App_GetStatusLine(line, sizeof(line));
+    if (Alarm_IsActive()) {
+        snprintf(line, sizeof(line), "%s", Alarm_Text());
+    }
+    else {
+        App_GetStatusLine(line, sizeof(line));
+    }
+
     ssd1306_SetCursor(0, 0);
     ssd1306_WriteString(line, Font_7x10, White);
 
@@ -960,8 +979,12 @@ void OLED_Display_Edit(void)
 
 void Screen_Refresh(void)
 {
-    if (App_InEditScreen()) { OLED_Display_Edit(); }
-    else                    { OLED_Display_Sensors(); }
+	if (App_InEditScreen() && !Alarm_IsActive()) {
+	    OLED_Display_Edit();
+	}
+	else {
+	    OLED_Display_Sensors();
+	}
 }
 
 void Temperature_Control_Update(void)
